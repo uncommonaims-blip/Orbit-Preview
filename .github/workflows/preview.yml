@@ -1,0 +1,59 @@
+name: Deploy Orbit preview
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Orbit source branch or commit SHA
+        required: true
+        default: draft/consolidation-step-1-tests
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: preview-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: uncommonaims-blip/Orbit-
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/validate.mjs
+      - name: Prepare isolated preview
+        run: |
+          mkdir -p _site
+          cp index.html surface3d.js _site/
+          cp -R assets _site/assets
+          git rev-parse HEAD > _site/build-sha.txt
+          touch _site/.nojekyll
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('_site/index.html')
+          s=p.read_text()
+          # Namespace local and session storage for the preview path.
+          shim="""<script>(()=>{const prefix='orbit-preview:';for(const name of ['localStorage','sessionStorage']){const storage=window[name];const proxy=new Proxy(storage,{get(t,k){if(k==='getItem'||k==='removeItem')return key=>t[k](prefix+key);if(k==='setItem')return (key,v)=>t.setItem(prefix+key,v);if(k==='clear')return ()=>{for(let i=t.length-1;i>=0;i--){const key=t.key(i);if(key.startsWith(prefix))t.removeItem(key)}};return Reflect.get(t,k,t)}});Object.defineProperty(window,name,{get:()=>proxy});}})();</script>"""
+          for p in [p,Path('_site/assets/R77_rapier_lab.html')]:
+              s=p.read_text()
+              import re
+              s=re.sub(r'(<head\b[^>]*>)',lambda m:m.group(1)+shim,s,count=1,flags=re.I)
+              p.write_text(s)
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
