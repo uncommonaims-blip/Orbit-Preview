@@ -7,7 +7,7 @@ on:
       ref:
         description: Orbit source commit or branch; exact resolved SHA is recorded
         required: true
-        default: bb6a08438beeb1ac81a9743345c0d8d20d5a3be6
+        default: 4d2af30996ac93580bc95844d56d529d167f84bb
 permissions:
   contents: read
   pages: write
@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: uncommonaims-blip/Orbit-
-          ref: ${{ inputs.ref || 'bb6a08438beeb1ac81a9743345c0d8d20d5a3be6' }}
+          ref: ${{ inputs.ref || '4d2af30996ac93580bc95844d56d529d167f84bb' }}
           persist-credentials: false
       - id: source
         name: Record immutable source version
